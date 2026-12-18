@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TwinFloor</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; margin: 0; }
+    body { font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #1d2530; background: #eef1f5;
+           display: grid; grid-template-rows: auto 1fr; }
+    header { display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; background: #fff;
+             border-bottom: 1px solid #dde2e9; }
+    header h1 { font-size: 1.25rem; margin: 0; letter-spacing: -.01em; }
+    header .meta { color: #5b6675; }
+    .badge { padding: .15rem .55rem; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    #status.on { background: #dff5e7; color: #17753f; }
+    #status.off { background: #fde3e0; color: #b3261e; }
+    #fake-badge { background: #fff0cc; color: #8a5a00; }
+    #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: #5b6675; }
+    main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+    #view { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+    #view canvas { display: block; }
+    #info { position: absolute; left: 1rem; bottom: 1rem; min-width: 210px; background: #fff;
+            border: 1px solid #dde2e9; border-radius: 10px; padding: .7rem .9rem;
+            box-shadow: 0 6px 20px rgba(20, 30, 50, .12); }
+    #info h3 { margin: 0 0 .35rem; font-size: 1rem; display: flex; justify-content: space-between; gap: 1rem; }
+    #info button { border: 0; background: none; font-size: 1rem; cursor: pointer; color: #5b6675; }
+    #info dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .8rem; margin: 0; }
+    #info dt { color: #5b6675; } #info dd { margin: 0; font-weight: 500; }
+    .swatch { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .35em; }
+    #hint { position: absolute; right: 1rem; bottom: .8rem; color: #7a8594; font-size: 12px; }
+    aside { background: #fff; border-left: 1px solid #dde2e9; display: flex; flex-direction: column;
+            min-height: 0; }
+    aside { overflow-y: auto; }
+    aside section { flex-shrink: 0; }
+    aside section.grow { flex: 1 1 0; min-height: 170px; }
+    #result summary { cursor: pointer; color: #5b6675; font-size: 12px; margin-top: .2rem; }
+    aside section.grow.small { flex: .6 1 0; }
+    .row { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .45rem; }
+    .row:first-of-type { margin-top: 0; }
+    .row label { color: #5b6675; font-size: 12px; min-width: 4.2rem; }
+    .btn, select { font: inherit; font-size: 13px; padding: .3rem .6rem; border: 1px solid #c9d0da;
+                   border-radius: 7px; background: #fff; cursor: pointer; color: inherit; }
+    .btn:hover { background: #f3f5f8; }
+    .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+    .btn.danger { border-color: #e9a59f; color: #b3261e; }
+    .btn.active { background: #1d2530; border-color: #1d2530; color: #fff; }
+    select { flex: 1; min-width: 0; }
+    #thinking { background: #ede9fe; color: #6d28d9; }
+    #thinking::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .4em;
+                        border-radius: 50%; background: #7c3aed; animation: pulse 1s infinite alternate; }
+    @keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+    #log li.say { font-weight: 600; }
+    #log li.error { color: #b3261e; }
+    #log li.reasoning { color: #4a5565; font-style: italic; }
+    #log details summary { cursor: pointer; font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+    #log pre { margin: .3rem 0 0; padding: .4rem .5rem; background: #f5f7fa; border-radius: 6px; font-size: 11.5px;
+               white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow: auto; }
+    #result { background: #f5f8ff; }
+    #result .score { font-size: 1.9rem; font-weight: 700; line-height: 1; }
+    #result table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: .2rem; }
+    #result th, #result td { text-align: right; padding: .12rem .3rem; }
+    #result th:first-child, #result td:first-child { text-align: left; color: #5b6675; font-weight: 400; }
+    #result thead th { font-size: 12px; color: #1d2530; }
+    #result tr.scores td { padding-bottom: .35rem; }
+    #result .none { color: #8a94a3; font-weight: 400; }
+    #result .note, #practice-panel .note { color: #5b6675; font-size: 12px; margin: .4rem 0 0; }
+    #chart svg { width: 100%; height: auto; display: block; }
+    #playbook { font-size: 12.5px; max-height: 16rem; overflow: auto; }
+    #playbook p { margin: .15rem 0; padding: .1rem .35rem; border-radius: 4px; }
+    #playbook p.added { background: #dff5e7; }
+    #playbook p.removed { background: #fde3e0; text-decoration: line-through; color: #8a3a34; }
+    #playbook .tag { font-size: 10.5px; font-weight: 700; margin-right: .4em; text-decoration: none; display: inline-block; }
+    #result dl, #metrics { display: grid; grid-template-columns: repeat(2, auto 1fr); gap: .1rem .6rem; margin: .5rem 0 0;
+                           font-size: 12.5px; }
+    #result dt, #metrics dt { color: #5b6675; } #result dd, #metrics dd { margin: 0; font-weight: 500; }
+    #metrics { margin: .5rem 0 0; padding-top: .5rem; border-top: 1px solid #e8ecf1; }
+    aside section { padding: .8rem 1rem; border-bottom: 1px solid #e8ecf1; min-height: 0;
+                    display: flex; flex-direction: column; }
+    aside h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: #5b6675;
+               margin: 0 0 .5rem; }
+    form { display: flex; gap: .5rem; }
+    input { flex: 1; min-width: 0; padding: .5rem .6rem; font: inherit; border: 1px solid #c9d0da; border-radius: 8px; }
+    form button { padding: .5rem .9rem; font: inherit; font-weight: 600; border: 0; border-radius: 8px;
+                  background: #2563eb; color: #fff; cursor: pointer; }
+    .list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+    .list li { padding: .3rem 0; border-bottom: 1px solid #f0f2f5; }
+    .list .empty { color: #8a94a3; border: 0; }
+    #log li { font-size: 13px; }
+    .src { font-weight: 600; margin-right: .4em; }
+    .src.agent { color: #7c3aed; } .src.sim { color: #5b6675; } .src.operator { color: #2563eb; }
+    .pill { font-size: 11px; font-weight: 600; padding: .05rem .4rem; border-radius: 999px;
+            background: #eef1f5; color: #4a5565; margin-left: .3em; }
+    .pill.urgent { background: #fde3e0; color: #b3261e; } .pill.done { background: #dff5e7; color: #17753f; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>TwinFloor</h1>
+    <span id="scene-name" class="meta"></span>
+    <span id="status" class="badge off">Disconnected</span>
+    <span id="fake-badge" class="badge" hidden>Fake mode: robots move in circles, no simulator</span>
+    <span id="thinking" class="badge" hidden></span>
+    <span id="clock"></span>
+  </header>
+  <main>
+    <div id="view">
+      <div id="info" hidden></div>
+      <div id="hint">Drag to orbit · scroll to zoom · click a robot or a rack slot</div>
+    </div>
+    <aside>
+      <section>
+        <h2>Command</h2>
+        <form id="cmd"><input id="text" placeholder="e.g. bring three red boxes to packing 1" autocomplete="off"><button>Send</button></form>
+      </section>
+      <section>
+        <h2>Simulation</h2>
+        <div class="row"><label>Scenario</label>
+          <select id="scenario">
+            <option value="morning-orders">Morning orders</option>
+            <option value="robot-breakdown">Robot breakdown</option>
+            <option value="blocked-aisle">Blocked aisle</option>
+            <option value="low-battery">Low battery</option>
+            <option value="rush-hour">Rush hour</option>
+          </select>
+          <button id="run" class="btn primary" title="Claude manages the fleet">Run with AI</button></div>
+        <div class="row"><label></label>
+          <button id="run-greedy" class="btn" title="Built-in rule: the closest idle robot takes the next order. No Claude calls.">Run without AI (greedy)</button></div>
+        <div class="row"><label>Practice</label>
+          <input id="runs" type="number" min="1" max="10" value="3" title="Number of runs" style="flex:0 0 3.6rem">
+          <span style="color:#5b6675;font-size:12px">runs at 20×</span>
+          <button id="practice" class="btn" title="Runs the selected scenario several times; Claude updates the playbook after each run">Practice</button></div>
+        <div class="row"><label>Disrupt</label>
+          <button id="break" class="btn danger">Break bot-2</button>
+          <button id="block" class="btn danger">Block aisle R2–R3</button></div>
+        <div class="row"><label>Speed</label>
+          <span id="speeds"></span>
+          <button id="pause" class="btn">Pause</button>
+          <button id="reset" class="btn">Reset</button></div>
+      </section>
+      <section id="result" hidden></section>
+      <section id="practice-panel" hidden>
+        <h2 id="practice-title">Practice · score per run</h2>
+        <div id="chart"></div>
+        <p class="note">The robots' driving isn't learned here; the fleet manager's strategy is, through written rules.</p>
+        <h2 style="margin-top:.7rem">Playbook</h2>
+        <div id="playbook"></div>
+      </section>
+      <section class="grow">
+        <h2>Agent log</h2>
+        <ul id="log" class="list"><li class="empty">Nothing yet.</li></ul>
+      </section>
+      <section class="grow small">
+        <h2>Orders</h2>
+        <ul id="orders" class="list"><li class="empty">No orders.</li></ul>
+        <dl id="metrics" hidden></dl>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
